@@ -77,7 +77,7 @@
     if (!('Notification' in window)) return;
     if (Notification.permission === 'granted') {
       try {
-        new Notification(title, { body, icon: './icons/icon-192.png' });
+        new Notification(title, { body, icon: './icon-192.png' });
       } catch (e) {
         // Silently ignore on restricted WebViews
       }

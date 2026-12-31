@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const manifestPath = path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'AndroidManifest.xml');
+const manifestPath = path.join(__dirname, 'android', 'app', 'src', 'main', 'AndroidManifest.xml');
 if (!fs.existsSync(manifestPath)) {
   console.warn('[patch-android] AndroidManifest.xml not found, skipping:', manifestPath);
   process.exit(0);
