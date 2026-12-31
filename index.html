@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1E293B" />
+  <meta name="description" content="Kvadrat — мобильное приложение для строительной сметы, фото/голосовых отчётов с GPS, контроля материалов и финансов." />
+  <title>Kvadrat — Учёт стройки</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- Sticky Header -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <img src="./icons/icon-192.png" alt="Kvadrat" class="brand-icon" />
+      <div class="brand-titles">
+        <div class="brand-name">Kvadrat</div>
+        <div class="brand-project" id="topProjectName">Загрузка объекта...</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="status-pill" id="netStatusPill" title="Статус сети и синхронизации">
+        <span class="status-dot"></span>
+        <span id="netStatusText">Онлайн</span>
+      </span>
+      <button class="icon-btn hidden" id="syncQueueBtn" title="Очередь синхронизации" aria-label="Синхронизация">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>
+        </svg>
+        <span class="badge-count amber" id="syncQueueCount">0</span>
+      </button>
+      <button class="icon-btn" id="alertsBtn" title="Уведомления и контроль лимитов" aria-label="Уведомления">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+        </svg>
+        <span class="badge-count hidden" id="alertsCount">0</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <main class="app-main">
+    <!-- TAB 1: DASHBOARD / СВОДКА -->
+    <section id="tab-dashboard" class="tab-panel active">
+      <div id="dashboardAlerts"></div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card today">
+          <div class="kpi-label">Заработано сегодня</div>
+          <div class="kpi-value" id="kpiToday">0 ₽</div>
+          <div class="kpi-meta" id="kpiTodayMeta">0 отчётов</div>
+        </div>
+        <div class="kpi-card earned">
+          <div class="kpi-label">Заработано всего</div>
+          <div class="kpi-value" id="kpiEarned">0 ₽</div>
+          <div class="kpi-meta" id="kpiEarnedMeta">0% от сметы</div>
+        </div>
+        <div class="kpi-card paid">
+          <div class="kpi-label">Получено денег</div>
+          <div class="kpi-value" id="kpiPaid">0 ₽</div>
+          <div class="kpi-meta" id="kpiPaidMeta">Остаток: 0 ₽</div>
+        </div>
+        <div class="kpi-card spent">
+          <div class="kpi-label">Ушло в работу</div>
+          <div class="kpi-value" id="kpiSpent">0 ₽</div>
+          <div class="kpi-meta" id="kpiSpentMeta">Сальдо: 0 ₽</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Финансовый ход объекта</h2>
+            <p class="card-sub" id="planTotalLabel">Общий план: 0 ₽</p>
+          </div>
+          <button class="btn btn-primary btn-sm" id="quickReportBtn">+ Отчёт</button>
+        </div>
+        <div class="stat-row">
+          <span>Выполнение работ (к плану)</span>
+          <strong class="num" id="progWorkPct">0%</strong>
+        </div>
+        <div class="progress-track" style="margin-bottom:10px">
+          <div class="progress-fill green" id="progWorkBar" style="width:0%"></div>
+        </div>
+        <div class="stat-row">
+          <span>Оплачено заказчиком (к заработанному)</span>
+          <strong class="num" id="progPaidPct">0%</strong>
+        </div>
+        <div class="progress-track" style="margin-bottom:10px">
+          <div class="progress-fill" id="progPaidBar" style="width:0%"></div>
+        </div>
+        <div class="stat-row">
+          <span>Затраты в работу (к полученному)</span>
+          <strong class="num" id="progSpentPct">0%</strong>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill amber" id="progSpentBar" style="width:0%"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Ежедневный мониторинг</h2>
+            <p class="card-sub">Заработок по дням на основе отчётов</p>
+          </div>
+          <div class="segmented" id="chartPeriodSeg">
+            <button class="seg-btn active" data-days="7">7 дн</button>
+            <button class="seg-btn" data-days="14">14 дн</button>
+            <button class="seg-btn" data-days="30">30 дн</button>
+          </div>
+        </div>
+        <div class="chart-box" id="dailyChartBox"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Выработка по работникам</h2>
+          <span class="muted">Сегодня / Всего</span>
+        </div>
+        <div id="workerStatsList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Последние отчёты</h2>
+          <button class="link-btn" id="gotoLogsBtn">Все записи →</button>
+        </div>
+        <div id="recentLogsList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ESTIMATE / СМЕТА -->
+    <section id="tab-estimate" class="tab-panel">
+      <div class="card" style="padding:11px">
+        <div class="toolbar">
+          <input type="search" class="input search-input" id="estSearch" placeholder="Поиск по работам..." />
+          <div class="segmented" id="estViewSeg">
+            <button class="seg-btn active" data-view="cards">Карточки</button>
+            <button class="seg-btn" data-view="table">Таблица</button>
+          </div>
+        </div>
+        <div class="chip-row" id="estCategoryChips"></div>
+        <div class="btn-row" style="margin-top:8px">
+          <button class="btn btn-primary btn-sm" id="addWorkBtn">+ Позиция</button>
+          <button class="btn btn-sm" id="importExcelBtn">📥 Импорт CSV/Excel</button>
+          <button class="btn btn-sm" id="exportEstBtn">📤 Экспорт CSV</button>
+          <button class="btn btn-sm" id="addPaymentQuickBtn">💳 Оплата / расход</button>
+          <input type="file" id="importFileInput" accept=".csv,.txt,.xlsx,.xls" class="hidden" />
+        </div>
+      </div>
+
+      <div id="estimateCardsContainer"></div>
+      <div id="estimateTableContainer" class="hidden"></div>
+    </section>
+
+    <!-- TAB 3: FIELD REPORT / ОТЧЁТ (VOICE + PHOTO + GPS) -->
+    <section id="tab-report" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Новый отчёт с объекта</h2>
+            <p class="card-sub">Голос, фото с GPS или ручной ввод — смета и материалы обновятся сразу</p>
+          </div>
+          <span class="ai-badge hidden" id="aiActiveBadge">AI готов</span>
+        </div>
+
+        <!-- Worker Chips -->
+        <div class="field">
+          <label>Кто выполнил работу</label>
+          <div class="chip-row" id="reportWorkerChips"></div>
+        </div>
+
+        <!-- Voice Input -->
+        <div class="field">
+          <button type="button" class="btn btn-voice btn-block" id="voiceRecordBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>
+            </svg>
+            <span id="voiceRecordLabel">Надиктовать работу голосом</span>
+          </button>
+          <div class="muted" id="voiceHint" style="margin-top:4px">
+            Пример: «Иванов положил 14,5 квадратов плитки на полу»
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="voiceTranscript">Текст отчёта (можно вставить или продиктовать клавиатурой)</label>
+          <textarea id="voiceTranscript" class="textarea" rows="2" placeholder="Например: Петров, штукатурка стен по маякам 22 квадрата"></textarea>
+          <div class="btn-row" style="margin-top:6px">
+            <button type="button" class="btn btn-dark btn-sm" id="parseTextBtn">Разобрать в поля</button>
+            <button type="button" class="btn btn-sm hidden" id="parseAiBtn">✨ Разобрать через Gemini</button>
+          </div>
+          <div id="parseStatusMsg" class="muted" style="margin-top:5px"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Photo + GPS -->
+        <div class="field">
+          <label>Фотофиксация и геопривязка</label>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary btn-sm" id="takePhotoBtn">📷 Сделать фото</button>
+            <button type="button" class="btn btn-sm" id="pickPhotoBtn">🖼 Из галереи</button>
+            <button type="button" class="btn btn-sm" id="refreshGpsBtn">📍 Обновить GPS</button>
+          </div>
+          <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
+          <input type="file" id="galleryInput" accept="image/*" class="hidden" />
+
+          <div class="gps-strip">
+            <span id="gpsStatusText">📍 GPS ещё не зафиксирован</span>
+            <button type="button" class="link-btn hidden" id="gpsOpenMapBtn">Карта</button>
+          </div>
+
+          <div id="photoPreviewBox" class="photo-preview-box hidden">
+            <img id="photoPreviewImg" alt="Превью фотоотчёта" />
+            <div class="btn-row" style="justify-content:center">
+              <button type="button" class="btn btn-dark btn-sm" id="aiAnalyzePhotoBtn">📐 Оценить объём по фото (ИИ)</button>
+              <button type="button" class="btn btn-sm" id="openAreaCalcBtn">🧮 Калькулятор Ш×В</button>
+              <button type="button" class="btn btn-danger btn-sm" id="removePhotoBtn">Удалить</button>
+            </div>
+            <div id="aiPhotoResult" class="muted" style="margin-top:6px"></div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Main Work Form -->
+        <div class="field">
+          <label for="repWorkSelect">Вид работ из сметы</label>
+          <select id="repWorkSelect" class="select"></select>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="repVolume">Выполнено сейчас (<span id="repUnitLabel">м²</span>)</label>
+            <input type="number" step="0.01" min="0" id="repVolume" class="input num" placeholder="0" />
+          </div>
+          <div class="field">
+            <label for="repProgressOverride">Или общий % готовности</label>
+            <input type="number" step="1" min="0" max="200" id="repProgressOverride" class="input num" placeholder="авто" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="repDate">Дата выполнения</label>
+            <input type="date" id="repDate" class="input" />
+          </div>
+          <div class="field">
+            <label for="repNote">Примечание</label>
+            <input type="text" id="repNote" class="input" placeholder="Этаж, комната, нюансы" />
+          </div>
+        </div>
+
+        <!-- Area Calculator Trigger -->
+        <div class="btn-row" style="margin-bottom:6px">
+          <button type="button" class="btn btn-sm" id="openAreaCalcBtn2">🧮 Посчитать площадь (Длина × Высота − проёмы)</button>
+        </div>
+
+        <!-- Live Earning Preview -->
+        <div class="earn-preview">
+          <div class="earn-preview-main">
+            <div>
+              <div style="font-size:11.5px;color:#CBD5E1">К начислению за этот отчёт</div>
+              <div style="font-size:12px;color:#E2E8F0" id="repPreviewFormula">0 × 0 ₽</div>
+            </div>
+            <div class="earn-preview-sum" id="repPreviewSum">+ 0 ₽</div>
+          </div>
+          <div style="font-size:11.5px;color:#CBD5E1;margin-top:6px" id="repPreviewProgress">Прогресс по позиции: 0 / 0</div>
+        </div>
+
+        <div id="repMaterialImpact" class="mat-impact-box hidden"></div>
+
+        <button type="button" class="btn btn-success btn-block" id="saveReportBtn" style="padding:13px;font-size:15px;margin-top:10px">
+          ✅ Сохранить в смету и журнал
+        </button>
+      </div>
+    </section>
+
+    <!-- TAB 4: STOCK / LOGS / WORKERS -->
+    <section id="tab-stock" class="tab-panel">
+      <div class="card" style="padding:10px">
+        <div class="segmented" style="width:100%;display:grid;grid-template-columns:repeat(3,1fr)" id="stockSubSeg">
+          <button class="seg-btn active" data-sub="materials">Материалы</button>
+          <button class="seg-btn" data-sub="logs">Отчёты</button>
+          <button class="seg-btn" data-sub="workers">Бригада</button>
+        </div>
+      </div>
+
+      <!-- Materials sub-view -->
+      <div id="sub-materials">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Склад и нормы расхода</h2>
+              <p class="card-sub">Автоматическое списание при закрытии работ</p>
+            </div>
+            <button class="btn btn-primary btn-sm" id="addMaterialBtn">+ Материал</button>
+          </div>
+          <div id="materialsList"></div>
+        </div>
+      </div>
+
+      <!-- Logs sub-view -->
+      <div id="sub-logs" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Журнал отчётов</h2>
+              <p class="card-sub">С фото, геометками и откатом в смету</p>
+            </div>
+            <button class="btn btn-sm" id="exportLogsBtn">📤 CSV</button>
+          </div>
+          <div class="form-grid-2" style="margin-bottom:8px">
+            <select id="logFilterWorker" class="select"><option value="">Все работники</option></select>
+            <input type="date" id="logFilterDate" class="input" />
+          </div>
+          <div id="allLogsList"></div>
+        </div>
+      </div>
+
+      <!-- Workers sub-view -->
+      <div id="sub-workers" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Бригада</h2>
+              <p class="card-sub">Учёт выработки по каждому исполнителю</p>
+            </div>
+            <button class="btn btn-primary btn-sm" id="addWorkerBtn">+ Работник</button>
+          </div>
+          <div id="workersList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SETTINGS / НАСТРОЙКИ -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="card">
+        <h2 class="card-title" style="margin-bottom:10px">Объект и валюта</h2>
+        <div class="field">
+          <label for="setProjectName">Название объекта</label>
+          <input type="text" id="setProjectName" class="input" />
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="setCurrency">Валюта</label>
+            <select id="setCurrency" class="select">
+              <option value="₽">₽ (RUB)</option>
+              <option value="₸">₸ (KZT)</option>
+              <option value="Br">Br (BYN)</option>
+              <option value="$">$ (USD)</option>
+              <option value="€">€ (EUR)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="setWarnThreshold">Порог алерта (%)</label>
+            <input type="number" id="setWarnThreshold" class="input num" min="50" max="100" />
+          </div>
+        </div>
+        <div class="switch-row">
+          <div>
+            <strong>Тёмная тема</strong>
+            <div class="muted">Удобно на стройке при слабом свете</div>
+          </div>
+          <input type="checkbox" id="setDarkTheme" />
+        </div>
+        <button class="btn btn-primary btn-sm" id="saveProjectSettingsBtn" style="margin-top:8px">Сохранить параметры</button>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" style="margin-bottom:8px">Геозона объекта (контроль фото)</h2>
+        <p class="card-sub" style="margin-bottom:8px">Помечает отчёты, сданные далеко от адреса стройки</p>
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="setSiteLat">Широта</label>
+            <input type="number" step="0.00001" id="setSiteLat" class="input num" placeholder="55.7558" />
+          </div>
+          <div class="field">
+            <label for="setSiteLng">Долгота</label>
+            <input type="number" step="0.00001" id="setSiteLng" class="input num" placeholder="37.6173" />
+          </div>
+          <div class="field">
+            <label for="setSiteRadius">Радиус (м)</label>
+            <input type="number" id="setSiteRadius" class="input num" placeholder="200" />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-sm" id="setCurrentGpsSiteBtn">📍 Взять текущее GPS</button>
+          <button class="btn btn-primary btn-sm" id="saveGeoBtn">Сохранить геозону</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">ИИ-помощник (Gemini API)</h2>
+          <span class="ai-badge">Необязательно</span>
+        </div>
+        <p class="card-sub" style="margin-bottom:8px">Ключ хранится только локально на вашем устройстве. Нужен для оценки площади по фото и точного разбора сложных голосовых фраз.</p>
+        <div class="field">
+          <label for="setGeminiKey">API-ключ Gemini</label>
+          <input type="password" id="setGeminiKey" class="input mono" placeholder="AIza..." autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="setGeminiModel">Модель Gemini</label>
+          <input type="text" id="setGeminiModel" class="input mono" placeholder="gemini-2.5-flash" />
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary btn-sm" id="saveAiSettingsBtn">Сохранить ключ</button>
+          <button class="btn btn-sm" id="testAiBtn">Проверить связь</button>
+        </div>
+        <div id="aiTestResult" class="muted" style="margin-top:6px"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" style="margin-bottom:8px">Синхронизация с Google Таблицей</h2>
+        <p class="card-sub" style="margin-bottom:8px">Вставьте URL веб-приложения Apps Script (готовый скрипт в файле <span class="mono">docs/google-sheets-webhook.gs</span>).</p>
+        <div class="field">
+          <label for="setWebhookUrl">Webhook URL</label>
+          <input type="url" id="setWebhookUrl" class="input mono" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary btn-sm" id="saveWebhookBtn">Сохранить URL</button>
+          <button class="btn btn-dark btn-sm" id="flushQueueBtn">Отправить очередь (<span id="settingsQueueCount">0</span>)</button>
+        </div>
+        <div id="syncStatusMsg" class="muted" style="margin-top:6px"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" style="margin-bottom:8px">Автоуведомления и резервная копия</h2>
+        <div class="btn-row" style="margin-bottom:10px">
+          <button class="btn btn-sm" id="enableNotifBtn">🔔 Разрешить уведомления</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-dark btn-sm" id="exportBackupBtn">💾 Скачать JSON-бэкап</button>
+          <button class="btn btn-sm" id="importBackupBtn">📂 Восстановить JSON</button>
+          <input type="file" id="importBackupInput" accept=".json" class="hidden" />
+        </div>
+        <div class="divider"></div>
+        <div class="btn-row">
+          <button class="btn btn-sm" id="resetDemoBtn">Загрузить демо-объект</button>
+          <button class="btn btn-danger btn-sm" id="wipeAllBtn">Очистить все данные</button>
+        </div>
+        <p class="muted" style="margin-top:10px">Версия 1.0.0 • Офлайн PWA + Capacitor Android Ready</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav" aria-label="Основная навигация">
+    <button class="nav-btn active" data-tab="dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>
+      </svg>
+      <span>Сводка</span>
+    </button>
+    <button class="nav-btn" data-tab="estimate">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/>
+      </svg>
+      <span>Смета</span>
+    </button>
+    <button class="nav-btn center-fab" data-tab="report">
+      <span class="nav-fab-circle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14"/><path d="M5 12h14"/>
+        </svg>
+      </span>
+      <span>Отчёт</span>
+    </button>
+    <button class="nav-btn" data-tab="stock">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>
+      </svg>
+      <span>Склад</span>
+    </button>
+    <button class="nav-btn" data-tab="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+      </svg>
+      <span>Ещё</span>
+    </button>
+  </nav>
+
+  <!-- Generic Modal Container -->
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal-sheet" id="modalSheet" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 class="modal-title" id="modalTitle">Заголовок</h3>
+        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Закрыть">×</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Scripts (classic order for file://, GitHub Pages, and Capacitor compatibility) -->
+  <script src="./js/data.js"></script>
+  <script src="./js/db.js"></script>
+  <script src="./js/alerts.js"></script>
+  <script src="./js/parser.js"></script>
+  <script src="./js/charts.js"></script>
+  <script src="./js/excel.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
