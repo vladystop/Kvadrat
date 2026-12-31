@@ -1317,7 +1317,7 @@
     const existing = workerId ? state.workers.find((x) => x.id === workerId) : null;
     const w = existing || { name: '', role: '', phone: '', sharePct: 70 };
     openModal(existing ? 'Редактировать работника' : 'Новый работник', `
-      <div class="field"><label>Имя и фамилия</label><input id="mWName" class="input" value="${esc(w.name)}" placeholder="Например: Алексей Иванов" /></div>
+      <div class="field"><label>Имя и фамилия</label><input id="mWName" class="input" value="${esc(w.name)}" placeholder="Имя и фамилия работника" /></div>
       <div class="form-grid-2">
         <div class="field"><label>Специальность</label><input id="mWRole" class="input" value="${esc(w.role)}" placeholder="Плиточник" /></div>
         <div class="field"><label>Телефон</label><input id="mWPhone" class="input" value="${esc(w.phone)}" placeholder="+7 900 ..." /></div>
@@ -1588,13 +1588,6 @@
       } catch (err) {
         toast('Ошибка чтения бэкапа: ' + err.message, 'danger');
       }
-    };
-    $('resetDemoBtn').onclick = async () => {
-      if (!confirm('Заменить текущие данные демонстрационным объектом?')) return;
-      await window.KvadratDB.clearPhotos();
-      Object.assign(state, window.KvadratData.createDemoState());
-      save(); applyTheme(); renderActiveTab();
-      toast('Загружен демо-объект', 'success');
     };
     $('wipeAllBtn').onclick = async () => {
       if (!confirm('Удалить всю смету, материалы и отчёты без возможности восстановления?')) return;

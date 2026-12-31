@@ -84,15 +84,23 @@
     });
   }
 
+  const OLD_DEMO_PROJECT = 'ЖК Северный, кв. 42 (демо)';
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) {
-        const demo = window.KvadratData.createDemoState();
-        saveState(demo);
-        return demo;
+        const empty = window.KvadratData.createEmptyState();
+        saveState(empty);
+        return empty;
       }
       const parsed = JSON.parse(raw);
+      if (parsed && parsed.settings && parsed.settings.projectName === OLD_DEMO_PROJECT) {
+        const empty = window.KvadratData.createEmptyState();
+        saveState(empty);
+        clearPhotos();
+        return empty;
+      }
       const base = window.KvadratData.createEmptyState();
       return {
         ...base,
@@ -105,9 +113,9 @@
         syncQueue: Array.isArray(parsed.syncQueue) ? parsed.syncQueue : []
       };
     } catch (e) {
-      const demo = window.KvadratData.createDemoState();
-      saveState(demo);
-      return demo;
+      const empty = window.KvadratData.createEmptyState();
+      saveState(empty);
+      return empty;
     }
   }
 
